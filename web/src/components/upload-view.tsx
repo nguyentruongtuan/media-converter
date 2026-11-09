@@ -106,7 +106,7 @@ export function UploadView({ upload }: { upload: ReturnType<typeof useUpload> })
         )}
         {watchUrl && (
           <div className="flex flex-wrap gap-2">
-            <Button nativeButton={false} render={<a href={watchUrl} target="_blank" rel="noopener" />}>
+            <Button nativeButton={false} render={<a href={watchUrl} />}>
               Watch the video
             </Button>
             <Button variant="outline" nativeButton={false} render={<a href={routeHref("videos")} />}>

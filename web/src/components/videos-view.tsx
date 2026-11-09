@@ -29,9 +29,10 @@ type CardProps = {
   job: Job | undefined
   folders: Folder[]
   onMove: (folderId: string | null) => void
+  uploading: boolean
 }
 
-function VideoCard({ video, job, folders, onMove }: CardProps) {
+function VideoCard({ video, job, folders, onMove, uploading }: CardProps) {
   const state = status(video, job)
   const watchUrl = job?.status === "completed" && job.hls_url ? playerUrl(job.hls_url) : null
   const facts = [
@@ -76,12 +77,12 @@ function VideoCard({ video, job, folders, onMove }: CardProps) {
             ))}
         </NativeSelect>
         {watchUrl && (
-          // A new tab, so that watching does not interrupt an upload running on this page.
+          // Same tab, except during an upload: leaving this page would cancel it.
           <Button
             className="mt-auto"
             variant="outline"
             nativeButton={false}
-            render={<a href={watchUrl} target="_blank" rel="noopener" />}
+            render={uploading ? <a href={watchUrl} target="_blank" rel="noopener" /> : <a href={watchUrl} />}
           >
             <Play />
             Watch
@@ -213,6 +214,7 @@ export function VideosView({ apiKey, uploading, onUnauthorized, folders }: Props
                 job={library.jobs[video.id]}
                 folders={folders.folders}
                 onMove={(folderId) => moveVideo(video.id, folderId)}
+                uploading={uploading}
               />
             ))}
           </div>
