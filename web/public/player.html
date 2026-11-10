@@ -26,7 +26,14 @@
     body.tv video { position: fixed; inset: 0; width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
     body.tv #osd { display: flex; flex-direction: column; justify-content: space-between; position: fixed; inset: 0; padding: 5vh 5vw; transition: opacity .2s; background: linear-gradient(#000b, #0000 30%, #0000 60%, #000d); }
     body.tv.idle #osd { opacity: 0; }
+    #osd-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1em; }
     #osd-title { font-size: 1.75em; font-weight: 600; overflow-wrap: anywhere; }
+    #osd-fs { flex: none; display: flex; padding: .5em; border: 0; border-radius: .4em; background: #0006; color: #fff; }
+    #osd-fs:hover, #osd-fs:focus-visible { background: #fff3; outline: none; }
+    #osd-fs svg { width: 1.75em; height: 1.75em; }
+    #osd-fs[hidden] { display: none; }
+    #osd-fs .exit, #osd-fs.on .enter { display: none; }
+    #osd-fs.on .exit { display: block; }
     #osd-bar { height: .4em; margin: .75em 0; border-radius: .2em; background: #fff4; overflow: hidden; }
     #osd-fill { height: 100%; width: 0; background: #fff; }
     #osd-info { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5em 2em; font-variant-numeric: tabular-nums; }
@@ -51,7 +58,13 @@
     <span id="msg" class="err"></span>
   </div>
   <div id="osd">
-    <div id="osd-title"></div>
+    <div id="osd-top">
+      <div id="osd-title"></div>
+      <button id="osd-fs" type="button" tabindex="-1" aria-label="Full screen" title="Full screen (F)" hidden>
+        <svg class="enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <svg class="exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+      </button>
+    </div>
     <div id="osd-bottom">
       <div id="osd-bar"><div id="osd-fill"></div></div>
       <div id="osd-info"><span id="osd-time"></span><span id="osd-state"></span><span id="osd-quality"></span></div>
@@ -119,7 +132,7 @@
     const KEYS = {
       Enter: "toggle", " ": "toggle", MediaPlayPause: "toggle", MediaPlay: "play", MediaPause: "pause",
       ArrowLeft: "back10", MediaRewind: "back10", ArrowRight: "forward10", MediaFastForward: "forward10",
-      ArrowUp: "qualityUp", ArrowDown: "qualityDown",
+      ArrowUp: "qualityUp", ArrowDown: "qualityDown", f: "fullscreen", F: "fullscreen",
       Escape: "exit", Backspace: "exit", GoBack: "exit", BrowserBack: "exit", MediaStop: "exit",
     };
     const ACTIONS = {
@@ -130,9 +143,33 @@
       forward10: () => seek(SEEK_SECONDS),
       qualityUp: () => changeQuality(-1),
       qualityDown: () => changeQuality(1),
+      fullscreen: () => toggleFullscreen(),
       exit: () => (history.length > 1 ? history.back() : location.assign("./")),
     };
     let hideTimer;
+    const root = document.documentElement;
+    const fsButton = document.getElementById("osd-fs");
+    const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+    // iPhone Safari has no element full screen, only the native player's, which brings its own controls.
+    const canFullscreen = Boolean(root.requestFullscreen || root.webkitRequestFullscreen || video.webkitEnterFullscreen);
+
+    function toggleFullscreen() {
+      if (fullscreenElement()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else if (root.requestFullscreen) {
+        root.requestFullscreen().catch(() => {});
+      } else if (root.webkitRequestFullscreen) {
+        root.webkitRequestFullscreen();
+      } else if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+      }
+    }
+    function drawFullscreen() {
+      const on = Boolean(fullscreenElement());
+      fsButton.classList.toggle("on", on);
+      fsButton.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+      fsButton.title = on ? "Exit full screen (F)" : "Full screen (F)";
+    }
 
     const clock = (s) => {
       if (!Number.isFinite(s)) return "--:--";
@@ -171,6 +208,9 @@
     ["play", "pause", "seeked"].forEach((name) => video.addEventListener(name, showOsd));
     ["timeupdate", "durationchange"].forEach((name) => video.addEventListener(name, draw));
     document.getElementById("osd").addEventListener("click", () => { ACTIONS.toggle(); showOsd(); });
+    fsButton.hidden = !canFullscreen;
+    fsButton.addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); showOsd(); });
+    ["fullscreenchange", "webkitfullscreenchange"].forEach((name) => document.addEventListener(name, drawFullscreen));
     window.addEventListener("keydown", (e) => {
       const action = ACTIONS[KEYS[e.key] || CODES[e.keyCode]];
       if (!action) return;
