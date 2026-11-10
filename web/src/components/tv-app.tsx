@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Clapperboard, Film, KeyRound, MonitorX, Play } from "lucide-react"
+import { Clapperboard, Film, KeyRound, Library, Menu, MonitorX, Play, Tv, Upload } from "lucide-react"
 
 import { ApiKeyForm } from "@/components/api-key-form"
 import { Progress } from "@/components/ui/progress"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useFolders } from "@/hooks/use-folders"
 import { focusables, moveFocus, useSpatialNavigation } from "@/hooks/use-spatial-navigation"
+import { routeHref } from "@/hooks/use-route"
 import { ALL_VIDEOS, NO_FOLDER, useVideos } from "@/hooks/use-videos"
 import { formatDuration, type Job, readApiKey, saveApiKey, tvPlayerUrl, type Video } from "@/lib/api"
 import { isBackKey, readLastVideo, saveLastVideo } from "@/lib/tv"
@@ -67,6 +69,48 @@ function VideoCard({ video, job }: { video: Video; job: Job | undefined }) {
   )
 }
 
+const MENU_LINK =
+  "flex h-12 items-center gap-3 rounded-lg px-3 text-base font-medium hover:bg-accent focus:bg-accent [&_svg]:size-5"
+
+// Phones land on this layout too, so they get a menu to reach the pages that live outside it.
+function MobileMenu({ onForgetKey }: { onForgetKey: () => void }) {
+  return (
+    <Sheet>
+      <SheetTrigger className="-ml-2 inline-flex size-12 items-center justify-center rounded-lg md:hidden [&_svg]:size-7">
+        <Menu />
+        <span className="sr-only">Open menu</span>
+      </SheetTrigger>
+      {/* A tap would otherwise leave the TV focus ring on the first link, which reads as the current page. */}
+      <SheetContent side="left" className="w-72 p-3" initialFocus={(type) => type === "keyboard"}>
+        <SheetHeader className="px-3">
+          <SheetTitle className="flex items-center gap-2 font-semibold">
+            <Clapperboard className="size-5" />
+            Media Converter
+          </SheetTitle>
+        </SheetHeader>
+        <nav className="flex flex-col gap-1">
+          <span className={cn(MENU_LINK, "bg-accent")} aria-current="page">
+            <Tv />
+            TV library
+          </span>
+          <a className={MENU_LINK} href={`?tv=0${routeHref("videos")}`}>
+            <Library />
+            Uploaded videos
+          </a>
+          <a className={MENU_LINK} href={`?tv=0${routeHref("upload")}`}>
+            <Upload />
+            Upload video
+          </a>
+          <button className={cn(MENU_LINK, "text-left")} onClick={onForgetKey}>
+            <KeyRound />
+            Change API key
+          </button>
+        </nav>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 function TvLibrary({ apiKey, onForgetKey }: { apiKey: string; onForgetKey: () => void }) {
   const folders = useFolders(apiKey, onForgetKey)
   const { library, error, offset, setOffset, pageSize, folder, openFolder } = useVideos(apiKey, false, onForgetKey)
@@ -76,7 +120,7 @@ function TvLibrary({ apiKey, onForgetKey }: { apiKey: string; onForgetKey: () =>
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const active = document.activeElement
-      if (!isBackKey(event) || active?.closest("[data-tv-tabs]")) return
+      if (!isBackKey(event) || active?.closest("[data-tv-tabs], [data-slot=sheet-content]")) return
       const tab = document.querySelector<HTMLElement>('[data-tv-tabs] [aria-pressed="true"]')
       if (!tab) return
       event.preventDefault()
@@ -114,10 +158,11 @@ function TvLibrary({ apiKey, onForgetKey }: { apiKey: string; onForgetKey: () =>
     <div className="flex flex-col gap-8 px-[5vw] py-[5vh]">
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex items-center gap-4 text-3xl font-semibold">
-          <Clapperboard className="size-10" />
+          <MobileMenu onForgetKey={onForgetKey} />
+          <Clapperboard className="size-10 max-md:hidden" />
           Media Converter
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 max-md:hidden">
           <button className={cn(CONTROL, "bg-secondary")} onClick={onForgetKey}>
             <KeyRound />
             Change API key
